@@ -18,7 +18,7 @@ CSC4161 final project, Team 07, AIUB.
 
 ## Run it
 
-You need Node 22, pnpm and PostgreSQL 16. Copy `backend/.env.example` to `backend/.env` and put in your database name, user, password and a long `JWT_BEARER_SECRET`.
+You need Node 22 or newer, pnpm and PostgreSQL 16 or newer. Copy `backend/.env.example` to `backend/.env` and put in your database name, user, password and a long `JWT_BEARER_SECRET`.
 
 Terminal 1:
 

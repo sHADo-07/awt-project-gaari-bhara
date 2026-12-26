@@ -6,7 +6,7 @@ CSC4161 final project, Team 07: Sadat Hossain (lead), Arikh Bin Eden, Adila Mujt
 
 ## Run it
 
-You need Node 22, pnpm, and the backend running on port 5000 with its demo data (`pnpm db:setup` in the backend).
+You need Node 22 or newer, pnpm, and the backend running on port 5000 with its demo data (`pnpm db:setup` in the backend).
 
 ```bash
 pnpm install

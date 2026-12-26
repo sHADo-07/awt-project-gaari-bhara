@@ -40,9 +40,9 @@ This repository is the REST API, built for **CSC4161 Advance Programming in Web 
 
 ### 1. What you need
 
-- Node.js 22 (see `.nvmrc`)
+- Node.js 22 or newer
 - pnpm (`npm install -g pnpm`)
-- PostgreSQL 16, installed locally or run with Docker
+- PostgreSQL 16 or newer, installed locally or run with Docker
 
 ### 2. Install
 
