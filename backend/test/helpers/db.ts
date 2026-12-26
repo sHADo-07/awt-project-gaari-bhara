@@ -1,12 +1,10 @@
+import { join } from "path";
 import { DataSource } from "typeorm";
-import { CreateUsers1730000000001 } from "../../src/database/migrations/1730000000001-CreateUsers";
-import { CreateLookups1730000000002 } from "../../src/database/migrations/1730000000002-CreateLookups";
-import { CreatePosts1730000000003 } from "../../src/database/migrations/1730000000003-CreatePosts";
-import { CreateRentsAndReviews1730000000004 } from "../../src/database/migrations/1730000000004-CreateRentsAndReviews";
-import { CreateChat1730000000005 } from "../../src/database/migrations/1730000000005-CreateChat";
-import { AddPostModerationAndImageConstraints1730000000007 } from "../../src/database/migrations/1730000000007-AddPostModerationAndImageConstraints";
 
-const connection = (database: string) => ({
+// Every migration in the folder, so the tests work with any set of modules.
+export const MIGRATIONS = [join(__dirname, "../../src/database/migrations/*.ts")];
+
+export const connection = (database: string) => ({
   type: "postgres" as const,
   host: process.env.DB_HOST || "localhost",
   port: Number(process.env.DB_PORT || 5432),
@@ -33,14 +31,7 @@ export async function resetDatabase() {
   await ensureTestDatabase();
   const ds = new DataSource({
     ...connection(process.env.DB_DATABASE!),
-    migrations: [
-      CreateUsers1730000000001,
-      CreateLookups1730000000002,
-      CreatePosts1730000000003,
-      CreateRentsAndReviews1730000000004,
-      CreateChat1730000000005,
-      AddPostModerationAndImageConstraints1730000000007,
-    ],
+    migrations: MIGRATIONS,
   });
   await ds.initialize();
   try {

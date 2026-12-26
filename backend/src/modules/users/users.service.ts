@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { In, Repository } from "typeorm";
 import { Role } from "@/common/enums/role.enum";
 import { User, UserStatus } from "@/modules/users/entities/user.entity";
 import { UpdateProfileDto } from "@/modules/users/dto/update-profile.dto";
@@ -44,6 +44,12 @@ export class UsersService {
 
   findByIdWithPassword(id: string) {
     return this.withPassword().where("u.id = :id", { id }).getOne();
+  }
+
+  /** Names for other modules. Never includes email or phone. */
+  async getPublicUsers(ids: string[]) {
+    const users = await this.users.findBy({ id: In([...new Set(ids)]) });
+    return new Map(users.map((user) => [user.id, this.toPublic(user)]));
   }
 
   async setPassword(id: string, passwordHash: string) {

@@ -11,11 +11,8 @@ import { UsersModule } from "@/modules/users/users.module";
 import { AuthModule } from "@/modules/auth/auth.module";
 import { CatalogModule } from "@/modules/catalog/catalog.module";
 import { PostsModule } from "@/modules/post/posts.module";
-import { ConversationModule } from "@/modules/chat/conversation.module";
-import { MessageModule } from "@/modules/chat/message.module";
-import { ConversationReadModule } from "@/modules/chat/conversation_reads.module";
+import { ChatModule } from "@/modules/chat/chat.module";
 import { RentModule } from "@/modules/rent/rent.module";
-import { RentStatusHistoryModule } from "@/modules/rent_status_history/rent-status-history.module";
 import { ReviewModule } from "@/modules/review/review.module";
 
 @Module({
@@ -27,12 +24,9 @@ import { ReviewModule } from "@/modules/review/review.module";
     AuthModule,
     CatalogModule,
     PostsModule,
-    ConversationModule,
-    ConversationReadModule,
-    MessageModule,
     RentModule,
-    RentStatusHistoryModule,
     ReviewModule,
+    ChatModule,
 
     ConfigModule.forRoot({
       isGlobal: true,

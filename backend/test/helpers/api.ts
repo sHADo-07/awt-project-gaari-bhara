@@ -44,3 +44,27 @@ export async function createAdmin(app: INestApplication, db: DataSource): Promis
 }
 
 export const bearer = (u: { token: string }) => ({ Authorization: `Bearer ${u.token}` });
+
+/** YYYY-MM-DD, some days from today in Bangladesh. */
+export function dayFromToday(days: number): string {
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+  return new Date(Date.parse(today) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Owners make an OFFER, renters make a REQUEST. */
+export async function createPost(app: INestApplication, author: TestUser, over: Record<string, unknown> = {}) {
+  const res = await request(app.getHttpServer())
+    .post("/posts")
+    .set(bearer(author))
+    .send({
+      postType: author.role === "OWNER" ? "OFFER" : "REQUEST",
+      title: "Toyota Axio for rent",
+      body: "Clean car, AC works.",
+      categoryId: 1,
+      districtId: 1,
+      pricePerDay: 450000,
+      ...over,
+    });
+  if (res.status !== 201) throw new Error(`create post failed: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body as { id: string; title: string };
+}

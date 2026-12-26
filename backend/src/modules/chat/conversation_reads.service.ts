@@ -1,96 +1,43 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { DataSource, Repository } from "typeorm";
+import { ConversationService } from "@/modules/chat/conversation.service";
+import { MarkReadDto } from "@/modules/chat/dto/conversation_reads.dto";
 import { ConversationRead } from "@/modules/chat/entities/conversation_reads.entity";
-import { Conversation } from "@/modules/chat/entities/conversation.entity";
-import {
-  CreateConversationReadDto,
-  UpdateConversationReadDto,
-} from "@/modules/chat/dto/conversation_reads.dto";
+import { Message } from "@/modules/chat/entities/messages.entity";
 
 @Injectable()
 export class ConversationReadService {
   constructor(
     @InjectRepository(ConversationRead)
-    private readonly conversationReadRepository: Repository<ConversationRead>,
-    @InjectRepository(Conversation)
-    private readonly conversationRepository: Repository<Conversation>,
+    private readonly reads: Repository<ConversationRead>,
+    private readonly dataSource: DataSource,
+    private readonly conversationService: ConversationService,
   ) {}
 
-  async getConversationReads(userId: string) {
-    const conversations = await this.getUserConversations(userId);
-    if (!conversations.length) return [];
-
-    return this.conversationReadRepository.find({
-      where: conversations.map(({ id }) => ({ conversation_id: id })),
-    });
+  getMine(userId: string) {
+    return this.reads.findBy({ user_id: userId });
   }
 
-  async getConversationReadById(userId: string, conversation_id: string) {
-    await this.findAccessibleConversation(userId, conversation_id);
-    const conversationRead = await this.conversationReadRepository.findOne({
-      where: { conversation_id, user_id: userId },
-    });
-    if (!conversationRead) {
-      throw new NotFoundException("Conversation read with ID not found");
-    }
-    return conversationRead;
-  }
+  /** Saves how far I have read. It never moves back to an older message. */
+  async markRead(userId: string, dto: MarkReadDto) {
+    const { conversation_id, last_read_message_id } = dto;
+    await this.conversationService.findMine(userId, conversation_id);
 
-  async createConversationRead(userId: string, dto: CreateConversationReadDto) {
-    await this.findAccessibleConversation(userId, dto.conversation_id);
-    const conversationRead = this.conversationReadRepository.create({
-      ...dto,
-      user_id: userId,
-    });
-    return this.conversationReadRepository.save(conversationRead);
-  }
+    const exists = await this.dataSource
+      .getRepository(Message)
+      .existsBy({ id: last_read_message_id, conversation_id });
+    if (!exists) throw new NotFoundException("Message not found in this chat");
 
-  async updateConversationRead(
-    userId: string,
-    conversation_id: string,
-    dto: UpdateConversationReadDto,
-  ) {
-    const conversationRead = await this.getConversationReadById(
-      userId,
-      conversation_id,
+    await this.dataSource.query(
+      `INSERT INTO conversation_reads (conversation_id, user_id, last_read_message_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (conversation_id, user_id) DO UPDATE
+          SET last_read_message_id =
+                GREATEST(conversation_reads.last_read_message_id, EXCLUDED.last_read_message_id),
+              updated_at = now()`,
+      [conversation_id, userId, last_read_message_id],
     );
-    Object.assign(conversationRead, dto);
-    return this.conversationReadRepository.save(conversationRead);
-  }
-
-  async deleteConversationRead(userId: string, conversation_id: string) {
-    const conversationRead = await this.getConversationReadById(
-      userId,
-      conversation_id,
-    );
-    return this.conversationReadRepository.delete({
-      conversation_id: conversationRead.conversation_id,
-    });
-  }
-
-  private getUserConversations(userId: string) {
-    return this.conversationRepository.find({
-      where: [{ user_low_id: userId }, { user_high_id: userId }],
-    });
-  }
-
-  private async findAccessibleConversation(userId: string, id: string) {
-    const conversation = await this.conversationRepository.findOne({
-      where: [
-        { id, user_low_id: userId },
-        { id, user_high_id: userId },
-      ],
-    });
-    if (!conversation) {
-      throw new ForbiddenException(
-        "You are not a participant in this conversation",
-      );
-    }
-    return conversation;
+    return this.reads.findOneByOrFail({ conversation_id, user_id: userId });
   }
 }

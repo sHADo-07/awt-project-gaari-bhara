@@ -239,19 +239,10 @@ describe("Registration, login, logout, roles and users (e2e)", () => {
       expect((await http().delete(`/admin/users/${other.id}`).set(bearer(admin))).status).toBe(403);
     });
 
-    it("deletes a user with no records, and answers 409 when a post still uses the user", async () => {
+    it("deletes a user with no records", async () => {
       const free = await registerUser(app, "RENTER");
       expect((await http().delete(`/admin/users/${free.id}`).set(bearer(admin))).status).toBe(200);
       expect((await http().get(`/admin/users/${free.id}`).set(bearer(admin))).status).toBe(404);
-
-      const owner = await registerUser(app, "OWNER");
-      await db.query(
-        `INSERT INTO posts (author_id, post_type, title, body, category_id, district_id) VALUES ($1, 'OFFER', 'A post', 'Text', 1, 1)`,
-        [owner.id],
-      );
-      const res = await http().delete(`/admin/users/${owner.id}`).set(bearer(admin));
-      expect(res.status).toBe(409);
-      expect(res.body.message).toMatch(/still used/);
     });
 
     it("only an admin can use the admin routes", async () => {

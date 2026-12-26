@@ -1,13 +1,12 @@
 /**
  * Demo data for the whole team: ~20 posts (OFFER and REQUEST) with images.
- * Owner: Arikh.   Run:  pnpm seed:posts          (adds posts once)
- *                       pnpm seed:posts --refresh (deletes the demo users' posts, then adds again)
+ * Owner: Arikh.   Run:  pnpm seed:posts   (adds posts once; "pnpm db:reset" starts over)
  *
  * It does NOT create users. It uses the first 3 OWNER and first 3 RENTER users (by email),
  * so Sadat's demo-user seed must run first. Dates are relative to today so the demo never goes stale.
  * Every post starts with rent_status OPEN; Adila's rent seed updates the copy for the posts she uses.
  */
-import { copyFileSync, mkdirSync, rmSync } from "fs";
+import { copyFileSync, mkdirSync } from "fs";
 import { join } from "path";
 import { randomUUID } from "crypto";
 import { DataSource } from "typeorm";
@@ -52,7 +51,7 @@ const DEMOS: Demo[] = [
   { by: "O2", type: "OFFER", title: "Toyota Hilux pickup for goods transport", body: "Open pickup, 1 ton capacity. Available for moving furniture and goods within Rajshahi division.", cat: "Pickup", dist: "Rajshahi", make: "Toyota", model: "Hilux", year: 2013, seats: 3, trans: "MANUAL", fuel: "DIESEL", driver: true, taka: 6500, from: 3, to: 60, imgs: ["pickup-1"] },
   { by: "O2", type: "OFFER", title: "Honda Vezel for wedding decoration", body: "White Vezel, ribbons and flowers can be arranged. Available on weekends only.", cat: "SUV", dist: "Dhaka", area: "Dhanmondi", make: "Honda", model: "Vezel", year: 2017, seats: 5, trans: "AUTOMATIC", fuel: "OCTANE", driver: true, taka: 8000, from: 10, to: 25, imgs: ["suv-1", "car-1"] },
   { by: "O3", type: "OFFER", title: "Yamaha FZS V3 motorbike for rent", body: "Yamaha FZS V3 for rent by the day or week. Weekly discount possible in chat.", cat: "Motorbike", dist: "Khulna", make: "Yamaha", model: "FZS V3", year: 2021, seats: 2, trans: "MANUAL", fuel: "OCTANE", driver: false, taka: 1000, imgs: ["bike-1"] },
-  { by: "O3", type: "OFFER", title: "Honda Activa scooter, city rides", body: "Easy to ride scooter, good for Barishal town. Helmet included.", cat: "Scooter", dist: "Barishal", make: "Honda", model: "Activa", year: 2019, seats: 2, trans: "AUTOMATIC", fuel: "OCTANE", driver: false, taka: 700, imgs: ["bike-1"] },
+  { by: "O3", type: "OFFER", title: "Honda Activa scooter, city rides", body: "Easy to ride scooter, good for Barishal town. Helmet included.", cat: "Scooter", dist: "Barishal", make: "Honda", model: "Activa", year: 2019, seats: 2, trans: "AUTOMATIC", fuel: "OCTANE", driver: false, taka: 700, imgs: ["scooter-1"] },
   { by: "O3", type: "OFFER", title: "Toyota Premio, business trips, with driver", body: "Neat Premio with professional driver for office and airport transfers in Dhaka.", cat: "Car", dist: "Dhaka", area: "Gulshan", make: "Toyota", model: "Premio", year: 2018, seats: 5, trans: "AUTOMATIC", fuel: "CNG", driver: true, taka: 7000, from: 0, to: 90, imgs: ["car-2", "car-1"] },
   { by: "O1", type: "OFFER", title: "Hiace microbus 14 seats, group travel", body: "Air conditioned 14-seater, ideal for picnics and wedding guests. Driver included.", cat: "Microbus", dist: "Gazipur", make: "Toyota", model: "Hiace", year: 2012, seats: 14, trans: "MANUAL", fuel: "DIESEL", driver: true, taka: 11000, from: 7, to: 45, imgs: ["van-1"] },
   { by: "O2", type: "OFFER", title: "Mahindra Bolero pickup, Sylhet tea garden roads", body: "Strong pickup for rough roads. Available mid week.", cat: "Pickup", dist: "Sylhet", make: "Mahindra", model: "Bolero", year: 2016, seats: 3, trans: "MANUAL", fuel: "DIESEL", driver: false, taka: 5000, from: 4, to: 35, imgs: ["pickup-1", "suv-1"] },
@@ -71,7 +70,6 @@ const DEMOS: Demo[] = [
 ];
 
 async function main() {
-  const refresh = process.argv.includes("--refresh");
   const ds = new DataSource({ ...(dataSourceOptions as any) });
   await ds.initialize();
   try {
@@ -85,17 +83,10 @@ async function main() {
     const who = { O1: owners[0].id, O2: owners[1].id, O3: owners[2].id, R1: renters[0].id, R2: renters[1].id, R3: renters[2].id };
     const demoUserIds = Object.values(who);
 
-    if (refresh) {
-      const old: { id: string }[] = await ds.query(`SELECT id FROM posts WHERE author_id = ANY($1::uuid[])`, [demoUserIds]);
-      old.forEach((o) => rmSync(join(UPLOAD_ROOT, "posts", o.id), { recursive: true, force: true })); // no orphan files
-      const del = await ds.query(`DELETE FROM posts WHERE author_id = ANY($1::uuid[])`, [demoUserIds]);
-      console.log(`Refreshed: removed ${del[1] ?? 0} old demo posts`);
-    } else {
-      const existing = await ds.query(`SELECT count(*)::int AS c FROM posts WHERE author_id = ANY($1::uuid[])`, [demoUserIds]);
-      if (existing[0].c > 0) {
-        console.log(`Demo posts already exist (${existing[0].c}). Use --refresh to rebuild them.`);
-        return;
-      }
+    const existing = await ds.query(`SELECT count(*)::int AS c FROM posts WHERE author_id = ANY($1::uuid[])`, [demoUserIds]);
+    if (existing[0].c > 0) {
+      console.log(`Demo posts already exist (${existing[0].c}). Run "pnpm db:reset" to start over.`);
+      return;
     }
 
     const cats: { id: string; name: string }[] = await ds.query(`SELECT id, name FROM categories`);
@@ -114,7 +105,7 @@ async function main() {
         [
           who[d.by], d.type, d.title, d.body, catId(d.cat), distId(d.dist), d.area ?? null, d.make ?? null, d.model ?? null,
           d.year ?? null, d.seats ?? null, d.trans ?? null, d.fuel ?? null, d.driver,
-          d.taka !== undefined ? d.taka * 100 : null, // taka â†’ poisha
+          d.taka !== undefined ? d.taka * 100 : null, // taka to poisha
           d.from !== undefined ? day(d.from) : null, d.to !== undefined ? day(d.to) : null,
           status, status === "HIDDEN" ? "ACTIVE" : null, status === "HIDDEN" ? "Demo: looks like a scam" : null,
           String((DEMOS.length - i) * 7), // spread over time so the feed order is realistic

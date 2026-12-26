@@ -109,7 +109,8 @@ export class PostsController {
   @UseInterceptors(
     FilesInterceptor("images", MAX_FILES_PER_REQUEST, {
       storage: memoryStorage(),
-      limits: { fileSize: MAX_IMAGE_BYTES, files: MAX_FILES_PER_REQUEST },
+      // + 1, because the library also refuses a file that is exactly at the limit
+      limits: { fileSize: MAX_IMAGE_BYTES + 1, files: MAX_FILES_PER_REQUEST },
     }),
   )
   upload(

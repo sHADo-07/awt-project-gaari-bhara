@@ -95,10 +95,10 @@ CREATE DATABASE gaari_bhara OWNER gaari;
 ### 5. Build the tables and add demo data
 
 ```bash
-pnpm migration:run      # creates all 11 tables
-pnpm seeder:run:dev     # adds the demo users
-pnpm seed:posts         # optional: adds demo posts with images
+pnpm db:setup
 ```
+
+This makes all 11 tables and adds demo users, posts, rents, reviews and chats. `pnpm db:reset` deletes everything and does it again.
 
 ### 6. Run
 
@@ -160,31 +160,36 @@ The full list, with request and response examples, is in Swagger at `/api`.
 
 **Chat**
 
-| Method             | Path                      | Access      |
-| ------------------ | ------------------------- | ----------- |
-| POST, GET          | `/conversations`          | Logged in   |
-| GET, PATCH, DELETE | `/conversations/:id`      | Chat member |
-| POST, GET          | `/messages`               | Logged in   |
-| GET, PATCH, DELETE | `/messages/:id`           | Chat member |
-| POST, GET          | `/conversation_reads`     | Chat member |
-| GET, PATCH, DELETE | `/conversation_reads/:id` | Chat member |
+| Method             | Path                  | Access                                                     |
+| ------------------ | --------------------- | ---------------------------------------------------------- |
+| POST               | `/conversations`      | Logged in. Opens the chat about a post, or makes a new one |
+| GET                | `/conversations`      | Logged in. My inbox with last message and unread count     |
+| GET                | `/conversations/:id`  | Chat member                                                |
+| POST               | `/messages`           | Chat member                                                |
+| GET                | `/messages`           | Chat member. `?conversation_id=`, `after=`, `before=`      |
+| GET, PATCH, DELETE | `/messages/:id`       | Chat member reads, only the sender changes                 |
+| POST, GET          | `/conversation_reads` | Chat member. How far I have read                           |
 
 **Rents and reviews**
 
-| Method | Path                                                                  | Access                                    |
-| ------ | --------------------------------------------------------------------- | ----------------------------------------- |
-| POST   | `/rents`                                                              | Renter on an OFFER, owner on a REQUEST    |
-| GET    | `/rents/my`                                                           | Logged in                                 |
-| GET    | `/rents/:id`, `/rents/:id/history`                                    | The owner or renter of the rent, or admin |
-| GET    | `/rents/:id/contact`                                                  | The owner or renter, after CONFIRMED      |
-| POST   | `/rents/:id/confirm`, `/rents/:id/decline`                            | Post author                               |
-| POST   | `/rents/:id/cancel`                                                   | Owner or renter, before handover          |
-| POST   | `/rents/:id/handover`                                                 | Owner                                     |
-| POST   | `/rents/:id/end`                                                      | Renter                                    |
-| POST   | `/reviews`                                                            | Owner or renter of an ENDED rent          |
-| GET    | `/reviews/subject/:id`, `/reviews/subject/:id/average`                | Logged in                                 |
-| GET    | `/reviews/post/:id`, `/reviews/post/:id/average`, `/reviews/rent/:id` | Logged in                                 |
-| PATCH  | `/reviews/:id/hide`                                                   | Admin                                     |
+| Method | Path                                                                                         | Access                                    |
+| ------ | -------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| POST   | `/rents`                                                                                     | Renter on an OFFER, owner on a REQUEST    |
+| GET    | `/rents/my`                                                                                  | Logged in                                 |
+| GET    | `/rents/:id`, `/rents/:id/history`                                                           | The owner or renter of the rent, or admin |
+| GET    | `/rents/:id/contact`                                                                         | The owner or renter, after CONFIRMED      |
+| POST   | `/rents/:id/confirm`, `/rents/:id/decline`                                                   | Post author                               |
+| POST   | `/rents/:id/cancel`                                                                          | Owner or renter, before handover          |
+| POST   | `/rents/:id/handover`                                                                        | Owner                                     |
+| POST   | `/rents/:id/end`                                                                             | Renter                                    |
+| GET    | `/posts/:id/booked-dates`                                                                    | Public, dates only                        |
+| GET    | `/rent-status-history`, `/rent-status-history/rent/:id`                                      | Admin                                     |
+| POST   | `/reviews`                                                                                   | Owner or renter of an ENDED rent          |
+| GET    | `/reviews`, `/reviews/:id`, `/reviews/rent/:id`, `/reviews/subject/:id`, `/reviews/post/:id` | Public                                    |
+| GET    | `/reviews/subject/:id/average`, `/reviews/post/:id/average`                                  | Public                                    |
+| PATCH  | `/reviews/:id/hide`                                                                          | Admin                                     |
+
+A request that nobody answers before its first day becomes EXPIRED.
 
 ## Errors
 
@@ -216,11 +221,15 @@ pnpm test
 
 The tests run against a real PostgreSQL database named after `DB_DATABASE` with `_test` at the end (for example `gaari_bhara_test`). It is created automatically and wiped on every run, so your main data is never touched.
 
-| File                        | What it checks                                                                |
-| --------------------------- | ----------------------------------------------------------------------------- |
-| `test/auth.e2e-spec.ts`     | Registration, login, guards, logout, profile, admin users                     |
-| `test/posts.e2e-spec.ts`    | Posts, feed, images, admin hide                                               |
-| `test/database.e2e-spec.ts` | Database rules: unique values, checks, no double booking, one review per side |
+| File                                        | What it checks                                               |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `auth.e2e-spec.ts`, `users.db.e2e-spec.ts`  | Registration, login, guards, logout, profile, admin users    |
+| `posts.e2e-spec.ts`, `posts.db.e2e-spec.ts` | Posts, feed, images, admin hide                              |
+| `rents.e2e-spec.ts`, `rents.db.e2e-spec.ts` | The status flow, who may do what, no double booking, privacy |
+| `reviews.e2e-spec.ts`                       | Who can review, averages, admin hide                         |
+| `chat.e2e-spec.ts`, `chat.db.e2e-spec.ts`   | Opening a chat, messages, unread counts, read marks          |
+
+`pnpm test:complete` checks that all parts of the project are joined: every table, one route of each module, and that the migrations can be undone.
 
 ## Project structure
 
@@ -230,7 +239,7 @@ src/
 ├── config/         environment settings (checked when the app starts)
 ├── database/
 │   ├── migrations/ the SQL that builds every table
-│   └── seeders/    demo users and demo posts
+│   └── seeders/    demo users, posts, rents and chats
 ├── modules/
 │   ├── auth/       register, login, logout, password
 │   ├── users/      profile and admin users
@@ -238,7 +247,7 @@ src/
 │   ├── post/       posts, feed, images, admin posts
 │   ├── chat/       conversations, messages, read marks
 │   ├── rent/       rents and the status flow
-│   ├── rent_status_history/
+│   ├── rent_status_history/  every status change (read only)
 │   └── review/     reviews and averages
 ├── app.module.ts
 └── main.ts         app start, Swagger, CORS, uploads
@@ -257,6 +266,7 @@ test/               end-to-end tests
 | `pnpm format`             | Format the code with Prettier |
 | `pnpm migration:run`      | Apply new migrations          |
 | `pnpm migration:rollback` | Undo the last migration       |
-| `pnpm seeder:run:dev`     | Add the demo users            |
+| `pnpm db:setup`           | Build tables, add demo data   |
+| `pnpm db:reset`           | Empty the database and set up |
 | `pnpm seeder:refresh:dev` | Reset the demo users          |
 | `pnpm seed:posts`         | Add demo posts with images    |

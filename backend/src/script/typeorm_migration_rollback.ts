@@ -1,21 +1,17 @@
-import { dataSourceOptions } from "@/config/database.config";
 import { DataSource } from "typeorm";
-import { PostgresConnectionOptions } from "typeorm/driver/postgres/PostgresConnectionOptions";
+import { dataSourceOptions } from "@/config/database.config";
 
-const migrateRollback = () => {
-  console.log(`Rolling back.....`);
-  const ds = new DataSource({
-    ...dataSourceOptions,
-  } as PostgresConnectionOptions);
-  ds.initialize()
-    .then(() => {
-      ds.undoLastMigration()
-        .then(() => {
-          console.log("rollback completed");
-        })
-        .catch((err) => console.error(err));
-    })
-    .catch((err) => console.error(err));
-};
+async function rollback() {
+  const ds = await new DataSource(dataSourceOptions).initialize();
+  try {
+    await ds.undoLastMigration();
+    console.log("The last migration is rolled back.");
+  } finally {
+    await ds.destroy();
+  }
+}
 
-migrateRollback();
+rollback().catch((error) => {
+  console.error(error.message ?? error);
+  process.exit(1);
+});

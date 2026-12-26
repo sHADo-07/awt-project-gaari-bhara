@@ -6,14 +6,16 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { In, Repository } from "typeorm";
-import { Role } from "@/common/enums/role.enum";
+import { FindOptionsWhere, In, Repository } from "typeorm";
 import { AuthUser } from "@/common/interfaces/auth-user.interface";
-import { Post } from "@/modules/post/entities/post.entity";
+import { PostsService } from "@/modules/post/posts.service";
 import { Rent } from "@/modules/rent/entities/rent.entity";
 import { RentStatus } from "@/modules/rent/rent.constants";
+import { UsersService } from "@/modules/users/users.service";
 import { CreateReviewDto } from "./dto/review.dto";
 import { Review } from "./entities/review.entity";
+
+const LIST_LIMIT = 50;
 
 @Injectable()
 export class ReviewService {
@@ -22,68 +24,94 @@ export class ReviewService {
     private readonly reviewRepository: Repository<Review>,
     @InjectRepository(Rent)
     private readonly rentRepository: Repository<Rent>,
-    @InjectRepository(Post)
-    private readonly postRepository: Repository<Post>,
+    private readonly postsService: PostsService,
+    private readonly usersService: UsersService,
   ) {}
 
-  async getReviews(): Promise<Review[]> {
-    return this.reviewRepository.find({
-      where: { is_hidden: false },
-      order: { created_at: "DESC" },
-    });
+  async getReviews() {
+    return this.present(await this.findVisible({}, LIST_LIMIT));
   }
 
-  async getReviewById(id: string): Promise<Review> {
-    const review = await this.reviewRepository.findOne({
-      where: { id, is_hidden: false },
-    });
+  async getReviewById(id: string) {
+    const [review] = await this.findVisible({ id });
     if (!review) throw new NotFoundException("Review not found");
-    return review;
+    return this.presentOne(review);
   }
 
-  async getReviewsByRentId(rentId: string): Promise<Review[]> {
-    return this.reviewRepository.find({
-      where: { rent_id: rentId, is_hidden: false },
-      order: { created_at: "DESC" },
-    });
+  async getReviewsByRentId(rentId: string) {
+    return this.present(await this.findVisible({ rent_id: rentId }, LIST_LIMIT));
   }
 
-  async getReviewsBySubjectId(subjectId: string): Promise<Review[]> {
-    return this.reviewRepository.find({
-      where: { subject_id: subjectId, is_hidden: false },
-      order: { created_at: "DESC" },
-    });
+  async getReviewsBySubjectId(subjectId: string) {
+    return this.present(await this.findVisible({ subject_id: subjectId }, LIST_LIMIT));
   }
 
-  async getReviewsByPostId(postId: string): Promise<Review[]> {
-    const post = await this.postRepository.findOne({ where: { id: postId } });
-    if (!post) throw new NotFoundException("Post not found");
-
-    const rents = await this.rentRepository.find({ where: { post_id: postId } });
-    if (rents.length === 0) return [];
-
-    return this.reviewRepository.find({
-      where: { rent_id: In(rents.map((rent) => rent.id)), is_hidden: false },
-      order: { created_at: "DESC" },
-    });
-  }
-
-  private calculateAverage(reviews: Review[]) {
-    const count = reviews.length;
-    const total = reviews.reduce((sum, review) => sum + review.rating, 0);
-    return { averageRating: count ? Number((total / count).toFixed(2)) : 0, reviewCount: count };
+  async getReviewsByPostId(postId: string) {
+    return this.present(await this.findByPost(postId, LIST_LIMIT));
   }
 
   async getAverageRatingByUser(userId: string) {
-    const reviews = await this.getReviewsBySubjectId(userId);
+    const reviews = await this.findVisible({ subject_id: userId });
     return { userId, ...this.calculateAverage(reviews) };
   }
 
   async getAverageRatingByPost(postId: string) {
-    const reviews = await this.getReviewsByPostId(postId);
-    return { postId, ...this.calculateAverage(reviews) };
+    return { postId, ...this.calculateAverage(await this.findByPost(postId)) };
   }
-  async createReview(dto: CreateReviewDto, user: AuthUser): Promise<Review> {
+
+  private findVisible(where: FindOptionsWhere<Review>, take?: number) {
+    return this.reviewRepository.find({
+      where: { ...where, is_hidden: false },
+      order: { created_at: "DESC" },
+      take,
+    });
+  }
+
+  private async findByPost(postId: string, take?: number) {
+    const post = await this.postsService.findByIdForModules(postId);
+    if (!post) throw new NotFoundException("Post not found");
+
+    const rents = await this.rentRepository.find({ where: { post_id: postId } });
+    if (rents.length === 0) return [];
+    return this.findVisible({ rent_id: In(rents.map((rent) => rent.id)) }, take);
+  }
+
+  private calculateAverage(reviews: Review[]) {
+    const ratingCounts = [1, 2, 3, 4, 5].map((star) => reviews.filter((review) => review.rating === star).length);
+    const total = reviews.reduce((sum, review) => sum + review.rating, 0);
+    return {
+      averageRating: reviews.length ? Number((total / reviews.length).toFixed(2)) : 0,
+      reviewCount: reviews.length,
+      ratingCounts,
+    };
+  }
+
+  /** Adds the names and the post title, so the page can show who wrote it and about what. */
+  private async present(reviews: Review[]) {
+    const rents = await this.rentRepository.findBy({ id: In(reviews.map((review) => review.rent_id)) });
+    const postOfRent = new Map(rents.map((rent) => [rent.id, rent.post_id]));
+    const [people, posts] = await Promise.all([
+      this.usersService.getPublicUsers(reviews.flatMap((review) => [review.author_id, review.subject_id])),
+      this.postsService.getCards([...postOfRent.values()]),
+    ]);
+
+    return reviews.map((review) => {
+      const post = posts.get(postOfRent.get(review.rent_id) ?? "");
+      return {
+        ...review,
+        author: people.get(review.author_id),
+        subject: people.get(review.subject_id),
+        post: post ? { id: post.id, title: post.title } : null,
+      };
+    });
+  }
+
+  private async presentOne(review: Review) {
+    const [result] = await this.present([review]);
+    return result;
+  }
+
+  async createReview(dto: CreateReviewDto, user: AuthUser) {
     const rent = await this.rentRepository.findOne({ where: { id: dto.rent_id } });
     if (!rent) throw new NotFoundException("Rent not found");
 
@@ -108,12 +136,12 @@ export class ReviewService {
       author_id: user.id,
       subject_id: subjectId,
       rating: dto.rating,
-      comment: dto.comment,
+      comment: dto.comment.trim(),
       is_hidden: false,
     });
 
     try {
-      return await this.reviewRepository.save(review);
+      return await this.presentOne(await this.reviewRepository.save(review));
     } catch (error: unknown) {
       if (this.isUniqueViolation(error)) {
         throw new ConflictException("You have already reviewed this rent");
@@ -128,15 +156,11 @@ export class ReviewService {
     return err.code === "23505" || err.driverError?.code === "23505";
   }
 
-  async hideReview(id: string, isHidden: boolean, user: AuthUser): Promise<Review> {
-    if (!user.roles.includes(Role.ADMIN)) {
-      throw new ForbiddenException("Only admins can hide or show reviews");
-    }
-
+  async hideReview(id: string, isHidden: boolean) {
     const review = await this.reviewRepository.findOne({ where: { id } });
     if (!review) throw new NotFoundException("Review not found");
 
     review.is_hidden = isHidden;
-    return this.reviewRepository.save(review);
+    return this.presentOne(await this.reviewRepository.save(review));
   }
 }

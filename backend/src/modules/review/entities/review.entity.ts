@@ -23,6 +23,6 @@ export class Review {
   @Column({ type: "boolean", default: false })
   is_hidden!: boolean;
 
-  @Column({ type: "timestamptz" })
+  @Column({ type: "timestamptz", default: () => "now()" })
   created_at!: Date;
 }

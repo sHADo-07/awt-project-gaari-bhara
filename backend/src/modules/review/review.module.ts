@@ -1,13 +1,14 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
-import { Post } from "@/modules/post/entities/post.entity";
+import { PostsModule } from "@/modules/post/posts.module";
 import { Rent } from "@/modules/rent/entities/rent.entity";
-import { ReviewController } from "./review.controller";
-import { Review } from "./entities/review.entity";
-import { ReviewService } from "./review.service";
+import { UsersModule } from "@/modules/users/users.module";
+import { Review } from "@/modules/review/entities/review.entity";
+import { ReviewController } from "@/modules/review/review.controller";
+import { ReviewService } from "@/modules/review/review.service";
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Review, Rent, Post])],
+  imports: [TypeOrmModule.forFeature([Review, Rent]), PostsModule, UsersModule],
   controllers: [ReviewController],
   providers: [ReviewService],
   exports: [ReviewService],

@@ -30,6 +30,6 @@ export class RentStatusHistory {
   @Column({ type: "text", nullable: true })
   note!: string | null;
 
-  @Column({ type: "timestamptz" })
+  @Column({ type: "timestamptz", default: () => "now()" })
   created_at!: Date;
 }

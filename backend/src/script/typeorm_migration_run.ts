@@ -1,21 +1,21 @@
-import { dataSourceOptions } from "@/config/.";
 import { DataSource } from "typeorm";
-import { PostgresConnectionOptions } from "typeorm/driver/postgres/PostgresConnectionOptions";
+import { dataSourceOptions } from "@/config/database.config";
 
-const migrateRun = () => {
-  console.log(`Migrating.....`);
-  const ds = new DataSource({
-    ...dataSourceOptions,
-  } as PostgresConnectionOptions);
-  ds.initialize()
-    .then(() => {
-      ds.runMigrations()
-        .then(() => {
-          console.log("migration completed");
-        })
-        .catch((err) => console.error(err));
-    })
-    .catch((err) => console.error(err));
-};
+async function run() {
+  const ds = await new DataSource(dataSourceOptions).initialize();
+  try {
+    const done = await ds.runMigrations();
+    console.log(
+      done.length > 0
+        ? `Migrations done: ${done.map((migration) => migration.name).join(", ")}`
+        : "The database is already up to date.",
+    );
+  } finally {
+    await ds.destroy();
+  }
+}
 
-migrateRun();
+run().catch((error) => {
+  console.error(error.message ?? error);
+  process.exit(1);
+});

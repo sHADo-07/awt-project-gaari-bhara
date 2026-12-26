@@ -1,24 +1,19 @@
-import { dataSourceOptions } from "@/config/.";
-import { DataSource, MigrationExecutor } from "typeorm";
-import { PostgresConnectionOptions } from "typeorm/driver/postgres/PostgresConnectionOptions";
+import { DataSource } from "typeorm";
+import { dataSourceOptions } from "@/config/database.config";
 
-const migrateRollbackAll = () => {
-  console.log(`Rolling back all migrations`);
-  const ds = new DataSource({
-    ...dataSourceOptions,
-  } as PostgresConnectionOptions);
+async function rollbackAll() {
+  const ds = await new DataSource(dataSourceOptions).initialize();
+  try {
+    for (let i = 0; i < ds.migrations.length; i++) {
+      await ds.undoLastMigration();
+    }
+    console.log("All migrations are rolled back. The database is empty.");
+  } finally {
+    await ds.destroy();
+  }
+}
 
-  ds.initialize()
-    .then(async () => {
-      const migrationExecutor = new MigrationExecutor(ds);
-      const migrations = await migrationExecutor.getAllMigrations();
-      for (let i = 0; i < migrations.length; i++) {
-        migrationExecutor.undoLastMigration();
-      }
-    })
-    .then(() => {
-      console.log("All migration rolled back");
-    });
-};
-
-migrateRollbackAll();
+rollbackAll().catch((error) => {
+  console.error(error.message ?? error);
+  process.exit(1);
+});

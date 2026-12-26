@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { DataSource, Repository, SelectQueryBuilder } from "typeorm";
+import { DataSource, In, Repository, SelectQueryBuilder } from "typeorm";
 import { Role } from "@/common/enums/role.enum";
 import { AuthUser } from "@/common/interfaces/auth-user.interface";
 import { Category } from "@/modules/post/entities/category.entity";
@@ -29,6 +29,18 @@ import {
 import { toSearchPatterns } from "@/modules/post/utils/search-terms";
 
 type Author = { id: string; fullName: string; role: string };
+
+export type PostCard = {
+  id: string;
+  title: string;
+  postType: PostType;
+  authorId: string;
+  pricePerDay: number | null;
+  district: string | null;
+  areaNote: string | null;
+  status: PostStatus;
+  image: string | null;
+};
 
 @Injectable()
 export class PostsService {
@@ -203,6 +215,12 @@ export class PostsService {
     const qb = this.baseListQuery().where("1 = 1");
     if (query.status) qb.andWhere("p.status = :st", { st: query.status });
     if (query.type) qb.andWhere("p.post_type = :ty", { ty: query.type });
+    toSearchPatterns(query.q).forEach((pattern, i) => {
+      qb.andWhere(
+        `(p.title ILIKE :kw${i} OR EXISTS (SELECT 1 FROM users u WHERE u.id = p.author_id AND u.full_name ILIKE :kw${i}))`,
+        { [`kw${i}`]: pattern },
+      );
+    });
     return this.paginate(qb, query.page, query.limit, { includePrivate: true });
   }
 
@@ -236,6 +254,34 @@ export class PostsService {
   /** Raw row, any status. Rent and Chat modules use this instead of querying `posts` themselves. */
   async findByIdForModules(id: string): Promise<Post | null> {
     return this.posts.findOne({ where: { id } });
+  }
+
+  /** Title, price and first photo of many posts at once, for rent and chat lists. */
+  async getCards(ids: string[]): Promise<Map<string, PostCard>> {
+    const unique = [...new Set(ids)];
+    const [posts, images] = await Promise.all([
+      this.posts.find({ where: { id: In(unique) }, relations: { district: true } }),
+      this.loadImages(unique),
+    ]);
+    return new Map(
+      posts.map((post) => {
+        const photo = images.get(post.id)?.[0];
+        return [
+          post.id,
+          {
+            id: post.id,
+            title: post.title,
+            postType: post.postType,
+            authorId: post.authorId,
+            pricePerDay: post.pricePerDay,
+            district: post.district?.name ?? null,
+            areaNote: post.areaNote,
+            status: post.status,
+            image: photo ? `${IMAGE_URL_PREFIX}${photo.filePath}` : null,
+          },
+        ];
+      }),
+    );
   }
 
   // ───────────────────────── helpers ─────────────────────────

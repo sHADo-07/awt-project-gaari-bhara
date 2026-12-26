@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from "class-validator";
+import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from "class-validator";
+import { MAX_PRICE_PER_DAY_POISHA } from "@/modules/post/posts.constants";
 import { IsCalendarDate } from "@/modules/post/utils/calendar-date";
 
 export class CreateRentDto {
@@ -15,12 +16,14 @@ export class CreateRentDto {
   @IsCalendarDate()
   end_date!: string;
 
-  @ApiPropertyOptional({ description: "Agreed amount in poisha, not taka" })
+  @ApiPropertyOptional({ description: "Agreed price per day in poisha (1 taka = 100 poisha)", example: 450000 })
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(MAX_PRICE_PER_DAY_POISHA)
   agreed_price?: number;
 }
+
 export class RentActionDto {
   @ApiPropertyOptional({ maxLength: 500 })
   @IsOptional()

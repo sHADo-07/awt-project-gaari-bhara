@@ -1,15 +1,15 @@
 import { Module } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
-import { Post } from "@/modules/post/entities/post.entity";
-import { User } from "@/modules/users/entities/user.entity";
-import { RentStatusHistory } from "@/modules/rent_status_history/entities/rent-status-history.entity";
-import { Rent } from "./entities/rent.entity";
-import { RentController } from "./rent.controller";
-import { RentService } from "./rent.service";
+import { PostsModule } from "@/modules/post/posts.module";
+import { RentStatusHistoryModule } from "@/modules/rent_status_history/rent-status-history.module";
+import { UsersModule } from "@/modules/users/users.module";
+import { Rent } from "@/modules/rent/entities/rent.entity";
+import { BookedDatesController, RentController } from "@/modules/rent/rent.controller";
+import { RentService } from "@/modules/rent/rent.service";
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Rent, Post, User, RentStatusHistory])],
-  controllers: [RentController],
+  imports: [TypeOrmModule.forFeature([Rent]), PostsModule, UsersModule, RentStatusHistoryModule],
+  controllers: [RentController, BookedDatesController],
   providers: [RentService],
   exports: [RentService],
 })

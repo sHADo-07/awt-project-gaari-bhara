@@ -47,9 +47,9 @@ export class Rent {
   @Column({ type: "timestamptz", nullable: true })
   ended_at!: Date | null;
 
-  @Column({ type: "timestamptz" })
+  @Column({ type: "timestamptz", default: () => "now()" })
   created_at!: Date;
 
-  @Column({ type: "timestamptz" })
+  @Column({ type: "timestamptz", default: () => "now()" })
   updated_at!: Date;
 }

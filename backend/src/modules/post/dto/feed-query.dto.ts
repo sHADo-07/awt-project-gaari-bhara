@@ -124,4 +124,11 @@ export class AdminPostsQueryDto extends PageQueryDto {
   @IsOptional()
   @IsEnum(PostType)
   type?: PostType;
+
+  @ApiPropertyOptional({ description: "Words in the title or the author's name", maxLength: 100 })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }

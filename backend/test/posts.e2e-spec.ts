@@ -617,5 +617,11 @@ describe("Post module (e2e, Sadat's real app)", () => {
       expect(p.author.fullName).toMatch(/^Real Owner/);
       await create(bearer(u), base({ postType: "REQUEST" }), 403);
     });
+    it("an admin cannot delete a user who still has posts (409)", async () => {
+      const u = await registerUser(app, "OWNER", "Busy Owner");
+      await create(bearer(u), base());
+      const res = await http.delete(`/admin/users/${u.id}`).set(ADMIN).expect(409);
+      expect(res.body.message).toMatch(/still used/);
+    });
   });
 });

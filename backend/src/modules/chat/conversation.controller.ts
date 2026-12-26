@@ -1,25 +1,21 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
+  HttpCode,
   Param,
-  Patch,
+  ParseUUIDPipe,
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { ApiBearerAuth } from "@nestjs/swagger";
-import { ConversationService } from "@/modules/chat/conversation.service";
-import {
-  CreateConversationDto,
-  UpdateLastMessageTimestampDto,
-} from "@/modules/chat/dto/conversation.dto";
-import { ApiOperation, ApiTags } from "@nestjs/swagger";
-import { AuthGuard } from "@/common/guard";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "@/common/decorators";
+import { AuthGuard } from "@/common/guard";
 import { AuthUser } from "@/common/interfaces/auth-user.interface";
+import { ConversationService } from "@/modules/chat/conversation.service";
+import { CreateConversationDto } from "@/modules/chat/dto/conversation.dto";
 
-@ApiTags("conversation")
+@ApiTags("Chat")
 @ApiBearerAuth()
 @UseGuards(AuthGuard)
 @Controller("conversations")
@@ -27,52 +23,25 @@ export class ConversationController {
   constructor(private readonly conversationService: ConversationService) {}
 
   @Post()
-  @ApiOperation({ summary: "Create a new conversation" })
-  async createConversation(
-    @CurrentUser() user: AuthUser,
-    @Body() conversationDto: CreateConversationDto,
-  ) {
-    return await this.conversationService.createConversation(
-      user.id,
-      conversationDto,
-    );
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Open my chat with the author of a post (made if it is new)",
+  })
+  open(@CurrentUser() user: AuthUser, @Body() dto: CreateConversationDto) {
+    return this.conversationService.open(user, dto);
   }
 
   @Get()
-  @ApiOperation({ summary: "Get all conversations" })
-  async getConversations(@CurrentUser() user: AuthUser) {
-    return await this.conversationService.getConversations(user.id);
+  @ApiOperation({
+    summary: "My inbox: name, post, last message and unread count of each chat",
+  })
+  inbox(@CurrentUser() user: AuthUser) {
+    return this.conversationService.getInbox(user.id);
   }
 
   @Get(":id")
-  @ApiOperation({ summary: "Get a conversation by ID" })
-  async getConversationById(
-    @CurrentUser() user: AuthUser,
-    @Param("id") id: string,
-  ) {
-    return await this.conversationService.getConversationById(user.id, id);
-  }
-
-  @Patch(":id")
-  @ApiOperation({ summary: "Update a conversation" })
-  async updateConversation(
-    @CurrentUser() user: AuthUser,
-    @Param("id") id: string,
-    @Body() conversationDto: UpdateLastMessageTimestampDto,
-  ) {
-    return await this.conversationService.updateConversation(
-      user.id,
-      id,
-      conversationDto,
-    );
-  }
-
-  @Delete(":id")
-  @ApiOperation({ summary: "Delete a conversation" })
-  async deleteConversation(
-    @CurrentUser() user: AuthUser,
-    @Param("id") id: string,
-  ) {
-    return await this.conversationService.deleteConversation(user.id, id);
+  @ApiOperation({ summary: "One of my chats" })
+  one(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.conversationService.getOne(user.id, id);
   }
 }
