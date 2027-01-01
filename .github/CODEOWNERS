@@ -1,0 +1,24 @@
+# GitHub asks these people to review a change in their files. The last line that fits wins.
+
+*                                              @sHADo-07
+
+/backend/src/modules/catalog/                  @Arikh24
+/backend/src/modules/post/                     @Arikh24
+/frontend/app/(feed)/                          @Arikh24
+/frontend/app/posts/                           @Arikh24
+/frontend/app/(main)/posts/                    @Arikh24
+/frontend/app/(main)/my-posts/                 @Arikh24
+/frontend/app/admin/posts/                     @Arikh24
+/frontend/components/post/                     @Arikh24
+
+/backend/src/modules/rent/                     @Adila-Mujtaba
+/backend/src/modules/rent_status_history/      @Adila-Mujtaba
+/backend/src/modules/review/                   @Adila-Mujtaba
+/frontend/app/(main)/rents/                    @Adila-Mujtaba
+/frontend/components/rent/                     @Adila-Mujtaba
+/frontend/components/review/                   @Adila-Mujtaba
+
+/backend/src/modules/chat/                     @arijit4
+/frontend/app/(main)/chats/                    @arijit4
+/frontend/app/api/chats/                       @arijit4
+/frontend/components/chat/                     @arijit4

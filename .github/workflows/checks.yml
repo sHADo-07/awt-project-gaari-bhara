@@ -1,0 +1,61 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: gaari
+          POSTGRES_PASSWORD: gaari_dev_password
+          POSTGRES_DB: gaari_bhara
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - name: Make a .env file with a new random secret
+        run: |
+          cp .env.example .env
+          sed -i "s/^JWT_BEARER_SECRET=.*/JWT_BEARER_SECRET=\"$(openssl rand -hex 32)\"/" .env
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm test
+      - name: Known problems in packages
+        run: pnpm audit --prod --audit-level high
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm build
+      - name: Known problems in packages
+        run: pnpm audit --prod --audit-level high
