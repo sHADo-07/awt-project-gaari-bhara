@@ -44,7 +44,8 @@ Demo accounts (password `Demo@12345`):
 2. The action saves the JWT in an `httpOnly` cookie, so JavaScript in the browser cannot read it.
 3. `lib/api.ts` reads the cookie on the server and adds `Authorization: Bearer <token>` to each API call.
 4. `proxy.ts` sends logged-out users to `/login` and keeps each role on its own pages. (Next.js 16 renamed `middleware.ts` to `proxy.ts`.)
-5. Logout calls `POST /auth/logout`, deletes the cookie and goes back to `/login`.
+5. Logout calls `POST /auth/logout`, deletes the cookie and goes back to `/login`. It ends the login on every device.
+6. After 5 wrong passwords the API asks the person to wait 5 minutes, and the form shows that message.
 
 ## How the chat updates
 
@@ -73,6 +74,7 @@ Rules we follow:
 
 - A page reads data in a server component with `api()`.
 - A form checks its values with zod, then sends them with a server action. API errors come back under the right field.
+- `requireUser()` in the layouts and pages checks the login and the role. The API checks both again on every request.
 - Every page that loads data has a loading state, an empty state and an error state.
 - The API keeps prices in poisha. Pages show them with `taka()`.
 

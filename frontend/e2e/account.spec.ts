@@ -34,6 +34,14 @@ test.describe("who can open what", () => {
     await expect(admin).toHaveURL("/admin");
   });
 
+  test("every page tells the browser our safety rules", async ({ page }) => {
+    const response = await page.goto("/login");
+    const headers = response!.headers();
+    expect(headers["x-frame-options"]).toBe("DENY");
+    expect(headers["x-content-type-options"]).toBe("nosniff");
+    expect(headers["x-powered-by"]).toBeUndefined();
+  });
+
   test("an unknown page shows the 404 page", async ({ page }) => {
     const response = await page.goto("/no-such-page");
     expect(response?.status()).toBe(404);
@@ -55,6 +63,32 @@ test.describe("login", () => {
     await page.getByLabel("Password").fill("wrong-password1");
     await page.getByRole("button", { name: "Log in" }).click();
     await expect(page.getByText("Invalid email or password")).toBeVisible();
+  });
+
+  test("stops password guessing after 5 wrong tries", async ({ page }) => {
+    const renter = await newAccount("RENTER", "Rima");
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(renter.email);
+    await page.getByLabel("Password").fill("wrong-password1");
+    const button = page.getByRole("button", { name: "Log in" });
+    for (let i = 0; i < 5; i++) {
+      await button.click();
+      await expect(button).toBeEnabled();
+      await expect(page.getByText("Invalid email or password")).toBeVisible();
+    }
+    await page.getByLabel("Password").fill(PASSWORD);
+    await button.click();
+    await expect(page.getByText("Please wait 5 minutes")).toBeVisible();
+  });
+
+  test("log out on one device ends the login on the other device", async ({ page, browser }) => {
+    const owner = await newAccount("OWNER", "Omar");
+    await logIn(page, owner.email);
+    const phone = await openAs(browser, owner.email);
+    await page.getByRole("button", { name: "Log out" }).click();
+    await expect(page).toHaveURL("/login");
+    await phone.goto("/dashboard");
+    await expect(phone.getByText("Your session has ended")).toBeVisible();
   });
 
   test("goes back to the page the person wanted, but never to another site", async ({ page }) => {
@@ -108,6 +142,19 @@ test.describe("register", () => {
     await page.getByLabel("Password", { exact: true }).fill("Secret1234");
     await page.getByLabel("Confirm password").fill("Secret12345");
     await expect(page.getByText("Passwords do not match")).toBeVisible();
+  });
+
+  test("refuses a very common password", async ({ page }) => {
+    const id = unique();
+    await page.goto("/register");
+    await page.getByLabel("Full name").fill("Nadia Islam");
+    await page.getByLabel("Email").fill(`nadia${id}@example.com`);
+    await page.getByLabel("Phone").fill(`016${id.slice(-8)}`);
+    await page.getByLabel("Password", { exact: true }).fill("password123");
+    await page.getByLabel("Confirm password").fill("password123");
+    await page.getByLabel(/I agree/).check();
+    await page.getByRole("button", { name: "Create account" }).click();
+    await expect(page.locator("#password-note")).toContainText("too common");
   });
 
   test("says which value is taken, then creates the account", async ({ page }) => {

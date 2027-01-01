@@ -1,3 +1,6 @@
+# Use only package versions that are at least 3 days old (in minutes). A hacked release is usually found by then.
+minimumReleaseAge: 4320
+
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
