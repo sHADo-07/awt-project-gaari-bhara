@@ -77,4 +77,3 @@ GitHub runs the backend tests, lint and build again for every push.
 | [Decisions](docs/DECISIONS.md)        | Why we built it this way                    |
 | [Quality plan](docs/QUALITY_PLAN.md)  | What we test, how, and what we did not test |
 | [Security](SECURITY.md)               | Our safety rules, and what is not done yet  |
-| [How we work](CONTRIBUTING.md)        | Branches, reviews, code rules and use of AI |
