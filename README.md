@@ -18,13 +18,21 @@ CSC4161 final project, Team 07, AIUB.
 
 ## Run it
 
-You need Node 22 or newer, pnpm and PostgreSQL 16 or newer. Copy `backend/.env.example` to `backend/.env` and put in your database name, user, password and a long `JWT_BEARER_SECRET`.
+You need Node 22 or newer, pnpm and PostgreSQL 16 or newer.
 
-Terminal 1:
+Make the database once, in pgAdmin or psql:
+
+```sql
+CREATE USER gaari WITH PASSWORD 'gaari_dev_password' CREATEDB;
+CREATE DATABASE gaari_bhara OWNER gaari;
+```
+
+Terminal 1. After the `cp` line, open `.env` and write your own long random text in `JWT_BEARER_SECRET`. The app does not start with the example text.
 
 ```bash
 cd backend
 pnpm install
+cp .env.example .env
 pnpm db:setup
 pnpm start:dev
 ```
@@ -56,3 +64,17 @@ pnpm test:complete   # are all four parts joined?
 cd ../frontend
 pnpm test            # browser tests, with the backend running
 ```
+
+GitHub runs the backend tests, lint and build again for every push.
+
+## Read more
+
+| Document                              | What it tells you                           |
+| ------------------------------------- | ------------------------------------------- |
+| [Backend README](backend/README.md)   | All routes, errors, scripts and tests       |
+| [Frontend README](frontend/README.md) | All pages, folders and how login works      |
+| [Architecture](docs/ARCHITECTURE.md)  | The big picture and who owns which table    |
+| [Decisions](docs/DECISIONS.md)        | Why we built it this way                    |
+| [Quality plan](docs/QUALITY_PLAN.md)  | What we test, how, and what we did not test |
+| [Security](SECURITY.md)               | Our safety rules, and what is not done yet  |
+| [How we work](CONTRIBUTING.md)        | Branches, reviews, code rules and use of AI |
