@@ -33,32 +33,26 @@ export class AdminUsersController {
   @Get(":id")
   @ApiOperation({ summary: "One user" })
   getOne(@Param("id", ParseUUIDPipe) id: string) {
-    return this.usersService.getOne(id);
+    return this.usersService.getProfile(id);
   }
 
   @Patch(":id/suspend")
   @ApiOperation({
     summary: "Suspend a user. They can no longer log in or use the API.",
   })
-  suspend(
-    @CurrentUser() admin: AuthUser,
-    @Param("id", ParseUUIDPipe) id: string,
-  ) {
+  suspend(@CurrentUser() admin: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
     return this.usersService.suspend(admin.id, id);
   }
 
   @Patch(":id/restore")
   @ApiOperation({ summary: "Let a suspended user back in" })
-  restore(@Param("id", ParseUUIDPipe) id: string) {
-    return this.usersService.restore(id);
+  restore(@CurrentUser() admin: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.usersService.restore(admin.id, id);
   }
 
   @Delete(":id")
   @ApiOperation({ summary: "Delete a user with no records (otherwise 409)" })
-  remove(
-    @CurrentUser() admin: AuthUser,
-    @Param("id", ParseUUIDPipe) id: string,
-  ) {
+  remove(@CurrentUser() admin: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
     return this.usersService.remove(admin.id, id);
   }
 }

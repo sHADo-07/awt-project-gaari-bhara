@@ -1,10 +1,12 @@
-import { Injectable } from "@nestjs/common";
-import { InjectRepository } from "@nestjs/typeorm";
+/**
+ * Demo users: one admin, three owners and three renters.
+ * Owner: Sadat.   Run:  pnpm seed:users   (after pnpm migration:run)
+ */
 import * as bcrypt from "bcryptjs";
-import { Seeder } from "nestjs-seeder";
-import { In, Repository } from "typeorm";
-import { appConfig } from "@/config/app.config";
+import { DataSource } from "typeorm";
 import { Role } from "@/common/enums/role.enum";
+import { env } from "@/config/app.config";
+import { dataSourceOptions } from "@/config/database.config";
 import { User } from "@/modules/users/entities/user.entity";
 
 const DEMO_PASSWORD = "Demo@12345";
@@ -54,33 +56,27 @@ const DEMO_USERS = [
   },
 ];
 
-@Injectable()
-export class UsersSeeder implements Seeder {
-  constructor(
-    @InjectRepository(User) private readonly users: Repository<User>,
-  ) {}
+async function seed() {
+  // Everybody can read this password on GitHub, so these users must never be in production.
+  if (env.NODE_ENV === "production") throw new Error("Demo users are not allowed in production.");
 
-  async seed() {
-    const passwordHash = await bcrypt.hash(
-      DEMO_PASSWORD,
-      appConfig.recommended_bycrypt_rounds,
-    );
+  const ds = await new DataSource(dataSourceOptions).initialize();
+  try {
+    const users = ds.getRepository(User);
+    const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+    let added = 0;
     for (const demo of DEMO_USERS) {
-      const exists = await this.users.exist({ where: { email: demo.email } });
-      if (!exists)
-        await this.users.save(this.users.create({ ...demo, passwordHash }));
+      if (await users.existsBy({ email: demo.email })) continue;
+      await users.save(users.create({ ...demo, passwordHash }));
+      added += 1;
     }
-
-    const all = await this.users.find({
-      where: { email: In(DEMO_USERS.map((u) => u.email)) },
-      order: { createdAt: "ASC" },
-    });
-    console.log(`Demo users (password: ${DEMO_PASSWORD}):`);
-    for (const u of all)
-      console.log(`  ${u.role.padEnd(7)} ${u.email.padEnd(26)} ${u.id}`);
-  }
-
-  async drop() {
-    await this.users.delete({ email: In(DEMO_USERS.map((u) => u.email)) });
+    console.log(`Seeded ${added} demo users. Their password is ${DEMO_PASSWORD}`);
+  } finally {
+    await ds.destroy();
   }
 }
+
+seed().catch((error) => {
+  console.error(error.message ?? error);
+  process.exit(1);
+});

@@ -10,8 +10,7 @@ export class UpdateProfileDto {
   @IsString()
   @Length(2, 80)
   @Matches(/^[\p{L}][\p{L} .'-]*$/u, {
-    message:
-      "fullName can only have letters, spaces, dots, apostrophes and hyphens",
+    message: "fullName can only have letters, spaces, dots, apostrophes and hyphens",
   })
   fullName?: string;
 

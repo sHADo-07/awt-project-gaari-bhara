@@ -1,5 +1,4 @@
-export const trim = (value: unknown) =>
-  typeof value === "string" ? value.trim() : value;
+export const trim = (value: unknown) => (typeof value === "string" ? value.trim() : value);
 
 export const lowerTrim = (value: unknown) =>
   typeof value === "string" ? value.trim().toLowerCase() : value;

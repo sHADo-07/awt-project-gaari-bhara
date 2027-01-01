@@ -15,17 +15,29 @@ export interface TestUser {
 
 /** Names may not have digits, so the number 12 becomes letters ("Bc"). */
 const letters = (n: number) =>
-  String(n).split("").map((d) => "ABCDEFGHIJ"[Number(d)]).join("");
+  String(n)
+    .split("")
+    .map((d) => "ABCDEFGHIJ"[Number(d)])
+    .join("");
 
 /** Signs up a new user through the real API, then logs in. */
-export async function registerUser(app: INestApplication, role: "OWNER" | "RENTER", name = "Test User"): Promise<TestUser> {
+export async function registerUser(
+  app: INestApplication,
+  role: "OWNER" | "RENTER",
+  name = "Test User",
+): Promise<TestUser> {
   counter += 1;
   const email = `user${counter}-${Date.now()}@example.com`;
   const phone = `0171${String(2000000 + counter).slice(-7)}`;
   const http = request(app.getHttpServer());
-  const reg = await http.post("/auth/register").send({ fullName: `${name} ${letters(counter)}`, email, phone, password: "Secret1234", role });
-  if (reg.status !== 201) throw new Error(`register failed: ${reg.status} ${JSON.stringify(reg.body)}`);
-  const login = await request(app.getHttpServer()).post("/auth/login").send({ email, password: "Secret1234" });
+  const reg = await http
+    .post("/auth/register")
+    .send({ fullName: `${name} ${letters(counter)}`, email, phone, password: "Secret1234", role });
+  if (reg.status !== 201)
+    throw new Error(`register failed: ${reg.status} ${JSON.stringify(reg.body)}`);
+  const login = await request(app.getHttpServer())
+    .post("/auth/login")
+    .send({ email, password: "Secret1234" });
   return { id: reg.body.id, token: login.body.accessToken, email, phone, role };
 }
 
@@ -39,7 +51,9 @@ export async function createAdmin(app: INestApplication, db: DataSource): Promis
     `INSERT INTO users (role, full_name, email, phone, password_hash) VALUES ('ADMIN', 'Test Admin', $1, $2, $3) RETURNING id`,
     [email, phone, hash],
   );
-  const res = await request(app.getHttpServer()).post("/auth/login").send({ email, password: "Admin1234" });
+  const res = await request(app.getHttpServer())
+    .post("/auth/login")
+    .send({ email, password: "Admin1234" });
   return { id: rows[0].id, token: res.body.accessToken, email, phone, role: "ADMIN" };
 }
 
@@ -52,7 +66,11 @@ export function dayFromToday(days: number): string {
 }
 
 /** Owners make an OFFER, renters make a REQUEST. */
-export async function createPost(app: INestApplication, author: TestUser, over: Record<string, unknown> = {}) {
+export async function createPost(
+  app: INestApplication,
+  author: TestUser,
+  over: Record<string, unknown> = {},
+) {
   const res = await request(app.getHttpServer())
     .post("/posts")
     .set(bearer(author))
@@ -65,6 +83,7 @@ export async function createPost(app: INestApplication, author: TestUser, over: 
       pricePerDay: 450000,
       ...over,
     });
-  if (res.status !== 201) throw new Error(`create post failed: ${res.status} ${JSON.stringify(res.body)}`);
+  if (res.status !== 201)
+    throw new Error(`create post failed: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body as { id: string; title: string };
 }

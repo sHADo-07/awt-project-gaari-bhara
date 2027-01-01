@@ -14,7 +14,9 @@ export async function expectDbError(promise: Promise<unknown>, code: string, con
     if (constraint) expect(e.driverError?.constraint ?? e.constraint).toBe(constraint);
     return;
   }
-  throw new Error(`Expected database error ${code}${constraint ? " (" + constraint + ")" : ""} but the query succeeded`);
+  throw new Error(
+    `Expected database error ${code}${constraint ? " (" + constraint + ")" : ""} but the query succeeded`,
+  );
 }
 
 let n = 0;
@@ -35,12 +37,27 @@ export function rowMaker(getDb: () => DataSource) {
     const rows = await getDb().query(
       `INSERT INTO posts (author_id, post_type, title, body, category_id, district_id, price_per_day, date_from, date_to)
        VALUES ($1, $2::post_type, $3, 'Body text', 1, 1, $4, $5, $6) RETURNING id`,
-      [authorId, over.type ?? "OFFER", over.title ?? "Toyota Noah", over.price ?? 500000, over.from ?? "2026-12-01", over.to ?? "2026-12-31"],
+      [
+        authorId,
+        over.type ?? "OFFER",
+        over.title ?? "Toyota Noah",
+        over.price ?? 500000,
+        over.from ?? "2026-12-01",
+        over.to ?? "2026-12-31",
+      ],
     );
     return rows[0].id;
   };
 
-  const rent = (postId: string, owner: string, renter: string, start: string, end: string, status = "PENDING", startedBy?: string) =>
+  const rent = (
+    postId: string,
+    owner: string,
+    renter: string,
+    start: string,
+    end: string,
+    status = "PENDING",
+    startedBy?: string,
+  ) =>
     getDb().query(
       `INSERT INTO rents (post_id, owner_id, renter_id, started_by, start_date, end_date, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7::rent_status) RETURNING id`,

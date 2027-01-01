@@ -1,37 +1,19 @@
-import { IRequest } from "@/common/interfaces/request.interface";
+import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from "@nestjs/common";
 import { getBearerToken } from "@/common/helpers/auth.helper";
+import { IRequest } from "@/common/interfaces/request.interface";
 import { AuthService } from "@/modules/auth/auth.service";
-import { InMemoryCacheService } from "@/providers/cache/in-memory/in-memory-cache.service";
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  UnauthorizedException,
-} from "@nestjs/common";
 
+/** Opens the route only for a logged-in user, and puts that user on the request. */
 @Injectable()
 export class AuthGuard implements CanActivate {
-  constructor(
-    private readonly cache: InMemoryCacheService,
-    private readonly authService: AuthService,
-  ) {}
+  constructor(private readonly authService: AuthService) {}
 
   async canActivate(context: ExecutionContext) {
     const req: IRequest = context.switchToHttp().getRequest();
     const token = getBearerToken(req);
+    if (!token) throw new UnauthorizedException("Please log in first");
 
-    if (!token)
-      throw new UnauthorizedException(
-        "You are not authenticated, missing bearer token",
-      );
-
-    if (this.cache.get(token) === "blacklisted") {
-      throw new UnauthorizedException(
-        "Session expired or logged out. Please login again.",
-      );
-    }
-
-    req.user = await this.authService.verifyAuthToken(token);
+    req.user = await this.authService.checkToken(token);
     return true;
   }
 }

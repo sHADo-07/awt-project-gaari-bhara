@@ -28,8 +28,17 @@ describe("The complete project", () => {
 
   it("has all 11 tables", async () => {
     expect(await tableNames()).toEqual([
-      "categories", "conversation_reads", "conversations", "districts", "messages",
-      "post_images", "posts", "rent_status_history", "rents", "reviews", "users",
+      "categories",
+      "conversation_reads",
+      "conversations",
+      "districts",
+      "messages",
+      "post_images",
+      "posts",
+      "rent_status_history",
+      "rents",
+      "reviews",
+      "users",
     ]);
   });
 
@@ -49,7 +58,10 @@ describe("The complete project", () => {
   });
 
   it("can be rolled back and built again (down() works)", async () => {
-    const ds = await new DataSource({ ...connection(process.env.DB_DATABASE!), migrations: MIGRATIONS }).initialize();
+    const ds = await new DataSource({
+      ...connection(process.env.DB_DATABASE!),
+      migrations: MIGRATIONS,
+    }).initialize();
     try {
       for (let i = 0; i < ds.migrations.length; i++) await ds.undoLastMigration();
       expect(await tableNames()).toEqual([]);

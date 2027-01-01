@@ -5,7 +5,7 @@ import { setupApp } from "../../src/app.setup";
 
 export async function createTestApp(): Promise<INestApplication> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication();
+  const app = moduleRef.createNestApplication({ logger: ["error"] });
   setupApp(app); // the SAME pipe, error format and logger as the real app
   await app.init();
   return app;

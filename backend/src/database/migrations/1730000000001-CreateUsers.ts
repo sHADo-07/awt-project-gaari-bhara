@@ -1,9 +1,6 @@
 import { MigrationInterface, QueryRunner } from "typeorm";
 
-/**
- * Owner: Sadat.  Table: users (+ the shared helper set_updated_at() that every table with updated_at uses).
- * Should-level tables (auth_tokens, refresh_tokens) are not built yet. They can come in a LATER migration.
- */
+/** Owner: Sadat.  The users table, and set_updated_at(), a small helper that other tables use too. */
 export class CreateUsers1730000000001 implements MigrationInterface {
   name = "CreateUsers1730000000001";
 

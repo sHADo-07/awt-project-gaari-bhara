@@ -40,6 +40,10 @@ export class User {
   })
   status!: UserStatus;
 
+  /** One more on logout, new password and suspend. Tokens with an older number stop working. */
+  @Column({ type: "integer", default: 0 })
+  tokenVersion!: number;
+
   @Column({ type: "timestamptz", nullable: true })
   emailVerifiedAt!: Date | null;
 

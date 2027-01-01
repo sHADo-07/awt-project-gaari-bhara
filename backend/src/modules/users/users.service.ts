@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -14,13 +15,11 @@ import { ListUsersQueryDto } from "@/modules/users/dto/list-users-query.dto";
 
 @Injectable()
 export class UsersService {
-  constructor(
-    @InjectRepository(User) private readonly users: Repository<User>,
-  ) {}
+  private readonly logger = new Logger("Security");
 
-  async create(
-    data: Pick<User, "role" | "fullName" | "email" | "phone" | "passwordHash">,
-  ) {
+  constructor(@InjectRepository(User) private readonly users: Repository<User>) {}
+
+  async create(data: Pick<User, "role" | "fullName" | "email" | "phone" | "passwordHash">) {
     const taken = await this.users.findOne({
       where: [{ email: data.email }, { phone: data.phone }],
     });
@@ -56,13 +55,17 @@ export class UsersService {
     await this.users.update(id, { passwordHash });
   }
 
+  /** Every token made before this moment stops working. */
+  async endSessions(id: string) {
+    await this.users.increment({ id }, "tokenVersion", 1);
+  }
+
   async getProfile(id: string) {
     return this.toProfile(await this.mustFind(id));
   }
 
   async updateProfile(id: string, dto: UpdateProfileDto) {
-    if (!dto.fullName && !dto.phone)
-      throw new BadRequestException("Send fullName or phone");
+    if (!dto.fullName && !dto.phone) throw new BadRequestException("Send fullName or phone");
     if (dto.phone) {
       const taken = await this.users.findOne({ where: { phone: dto.phone } });
       if (taken && taken.id !== id)
@@ -73,17 +76,14 @@ export class UsersService {
   }
 
   async list(q: ListUsersQueryDto) {
-    const qb = this.users
-      .createQueryBuilder("u")
-      .orderBy("u.createdAt", "DESC");
+    const qb = this.users.createQueryBuilder("u").orderBy("u.createdAt", "DESC");
     if (q.role) qb.andWhere("u.role = :role", { role: q.role });
     if (q.status) qb.andWhere("u.status = :status", { status: q.status });
     if (q.q) {
       const like = `%${q.q.replace(/[%_\\]/g, "\\$&")}%`;
-      qb.andWhere(
-        "(u.fullName ILIKE :like OR u.email ILIKE :like OR u.phone ILIKE :like)",
-        { like },
-      );
+      qb.andWhere("(u.fullName ILIKE :like OR u.email ILIKE :like OR u.phone ILIKE :like)", {
+        like,
+      });
     }
     const [items, total] = await qb
       .skip((q.page - 1) * q.limit)
@@ -100,37 +100,35 @@ export class UsersService {
     };
   }
 
-  getOne(id: string) {
-    return this.getProfile(id);
-  }
-
   async suspend(adminId: string, id: string) {
-    if (adminId === id)
-      throw new BadRequestException("You cannot suspend yourself");
+    if (adminId === id) throw new BadRequestException("You cannot suspend yourself");
     const user = await this.mustFind(id);
     if (user.role === Role.ADMIN)
       throw new ForbiddenException("An admin account cannot be suspended");
     if (user.status === UserStatus.SUSPENDED)
       throw new ConflictException("This user is already suspended");
     await this.users.update(id, { status: UserStatus.SUSPENDED });
-    return this.getOne(id);
+    await this.endSessions(id);
+    this.logger.warn(`Admin ${adminId} suspended user ${id}`);
+    return this.getProfile(id);
   }
 
-  async restore(id: string) {
+  async restore(adminId: string, id: string) {
     const user = await this.mustFind(id);
     if (user.status === UserStatus.ACTIVE)
       throw new ConflictException("This user is not suspended");
     await this.users.update(id, { status: UserStatus.ACTIVE });
-    return this.getOne(id);
+    this.logger.warn(`Admin ${adminId} restored user ${id}`);
+    return this.getProfile(id);
   }
 
   async remove(adminId: string, id: string) {
-    if (adminId === id)
-      throw new BadRequestException("You cannot delete yourself");
+    if (adminId === id) throw new BadRequestException("You cannot delete yourself");
     const user = await this.mustFind(id);
     if (user.role === Role.ADMIN)
       throw new ForbiddenException("An admin account cannot be deleted");
     await this.users.delete(id);
+    this.logger.warn(`Admin ${adminId} deleted user ${id}`);
     return { message: "User deleted" };
   }
 
