@@ -1,12 +1,14 @@
+# Use only package versions that are at least 3 days old (in minutes). A hacked release is usually found by then.
+minimumReleaseAge: 4320
+
+# May this package run a script when it is installed? pnpm stops if one is missing here.
 allowBuilds:
-  '@nestjs/core': true
-  '@scarf/scarf': true
-  '@swc/core': true
-  argon2: true
-  msgpackr-extract: true
   unrs-resolver: true
-# pnpm 10/11 read these settings from this file (not from package.json).
-# Without "onlyBuiltDependencies", pnpm stops with ERR_PNPM_IGNORED_BUILDS.
+  "@nestjs/core": false
+  "@parcel/watcher": false
+  "@scarf/scarf": false
+
+# Safe versions of packages that other packages bring in.
 overrides:
   form-data: ">=4.0.0"
   tough-cookie: ">=4.1.3"

@@ -1,77 +1,40 @@
-import z, { ZodError } from "zod";
-
 import * as dotenv from "dotenv";
-import { fromZodError } from "zod-validation-error";
-dotenv.config();
+import { z } from "zod";
 
-export const envSchema = z
-  .object({
-    REDIS_HOST: z.string().default("localhost"),
-    REDIS_PORT: z.coerce.number().default(6379),
-    REDIS_PASSWORD: z.string().optional(),
-    DEBUG_LOG: z.coerce.boolean().default(false),
-    WARN_LOG: z.coerce.boolean().default(true),
-    ERROR_LOG: z.coerce.boolean().default(true),
-    REQ_LOG: z.coerce.boolean().default(true),
-    LOG_FILE: z.coerce.boolean().default(true),
-    JWT_BEARER_SECRET: z.string().min(16, "must be at least 16 characters"),
-    AUTH_SERVER_AUDIENCE: z.string().optional(),
+dotenv.config({ quiet: true });
 
-    JWT_TTL: z.coerce.number().default(3600),
-    PORT: z.coerce.number().default(5000),
-    NODE_ENV: z
-      .enum(["development", "production", "test"])
-      .default("development"),
-    APP_ENV: z.enum(["local", "dev", "prod"]).default("local"),
+const EXAMPLE_SECRET = "change-this-to-a-long-random-text";
 
-    MAILER_HOST: z.string().default(""),
-    MAILER_PORT: z.coerce.number().default(2525),
-    MAILER_SECURE: z.coerce.boolean().default(false),
-    MAILER_USER: z.string().default(""),
-    MAILER_PASSWORD: z.string().default(""),
-    MAILER_FROM: z.string().default("Gaari Bhara <no-reply@gaaribhara.test>"),
-    FRONTEND_URL: z.string().default("http://localhost:3000"),
-  })
-  .transform((envs) => {
-    return {
-      ...envs,
-      REDIS_URL: !!envs.REDIS_PASSWORD
-        ? `redis://:${envs.REDIS_PASSWORD}@${envs.REDIS_HOST}:${envs.REDIS_PORT}`
-        : `redis://${envs.REDIS_HOST}:${envs.REDIS_PORT}`,
-    };
-  });
+const envSchema = z.object({
+  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  PORT: z.coerce.number().default(5000),
+  CORS_ORIGINS: z.string().default("http://localhost:3000"),
 
-const env = (() => {
-  try {
-    return envSchema.parse(
-      Object.entries(process.env).reduce(
-        (prev, [key, val]) => ({
-          ...prev,
-          [key]: (() => {
-            try {
-              if (val) return JSON.parse(val);
-              return val;
-            } catch {
-              return val;
-            }
-          })(),
-        }),
-        {},
-      ),
-    );
-  } catch (error) {
-    if (error instanceof ZodError)
-      throw new Error(`ENV ${fromZodError(error).message}`);
-    else throw new Error(`ENV ${error}`);
-  }
-})();
+  JWT_BEARER_SECRET: z
+    .string()
+    .min(16, "Use at least 16 characters")
+    .refine((value) => value !== EXAMPLE_SECRET, "Write your own long random text here"),
+  JWT_TTL: z.coerce.number().positive().default(3600),
 
-export const appConfig = {
-  default_schema_identifier: "public",
-  default_migrations_folder: __dirname + "/../database/migrations",
-  default_seeders_folder: __dirname + "/../database/seeders",
-  tenant_migrations_folder: __dirname + "/../database/tenant_migrations",
-  tenant_seeders_folder: __dirname + "/../database/tenant_seeders",
-  recommended_bycrypt_rounds: 12,
-  env,
-};
+  DB_HOST: z.string().default("localhost"),
+  DB_PORT: z.coerce.number().default(5432),
+  DB_DATABASE: z.string().min(1),
+  DB_USER: z.string().min(1),
+  DB_PASSWORD: z.string().min(1),
+
+  MAILER_HOST: z.string().default(""),
+  MAILER_PORT: z.coerce.number().default(2525),
+  MAILER_SECURE: z.stringbool().default(false),
+  MAILER_USER: z.string().default(""),
+  MAILER_PASSWORD: z.string().default(""),
+  MAILER_FROM: z.string().default("Gaari Bhara <no-reply@gaaribhara.test>"),
+});
+
+const result = envSchema.safeParse(process.env);
+
+// Stop at the start with a clear message, not later in the middle of a request.
+if (!result.success) {
+  throw new Error(`Please fix your .env file:\n${z.prettifyError(result.error)}`);
+}
+
+export const env = result.data;

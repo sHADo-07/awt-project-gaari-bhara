@@ -1,10 +1,9 @@
 import { Injectable, Logger } from "@nestjs/common";
 import * as nodemailer from "nodemailer";
-import { appConfig } from "@/config/app.config";
+import { env } from "@/config/app.config";
 import { welcomeTemplate } from "@/mails/templates/welcome.template";
 
 /**
- * Bonus: Mailer.
  * With MAILER_HOST in .env (for example a Mailtrap sandbox) it sends real emails.
  * With MAILER_HOST empty, it only writes the email in the log, so the app works on every laptop.
  * A failed email is only logged. It never breaks a request.
@@ -12,24 +11,30 @@ import { welcomeTemplate } from "@/mails/templates/welcome.template";
 @Injectable()
 export class MailService {
   private readonly logger = new Logger("Mail");
-  private readonly env = appConfig.env;
 
-  private readonly transporter = this.env.MAILER_HOST
+  private readonly transporter = env.MAILER_HOST
     ? nodemailer.createTransport({
-        host: this.env.MAILER_HOST,
-        port: this.env.MAILER_PORT,
-        secure: this.env.MAILER_SECURE,
-        auth: this.env.MAILER_USER ? { user: this.env.MAILER_USER, pass: this.env.MAILER_PASSWORD } : undefined,
+        host: env.MAILER_HOST,
+        port: env.MAILER_PORT,
+        secure: env.MAILER_SECURE,
+        auth: env.MAILER_USER ? { user: env.MAILER_USER, pass: env.MAILER_PASSWORD } : undefined,
       })
     : nodemailer.createTransport({ jsonTransport: true });
 
   async send(to: string, content: { subject: string; text: string }) {
     try {
-      await this.transporter.sendMail({ from: this.env.MAILER_FROM, to, subject: content.subject, text: content.text });
-      if (!this.env.MAILER_HOST) this.logger.log(`(no MAILER_HOST) email to ${to}: ${content.subject}`);
+      await this.transporter.sendMail({
+        from: env.MAILER_FROM,
+        to,
+        subject: content.subject,
+        text: content.text,
+      });
+      if (!env.MAILER_HOST) this.logger.log(`(no MAILER_HOST) email: ${content.subject}`);
       return true;
     } catch (error) {
-      this.logger.error(`Could not send email to ${to}: ${(error as Error).message}`);
+      this.logger.error(
+        `Could not send the email "${content.subject}": ${(error as Error).message}`,
+      );
       return false;
     }
   }

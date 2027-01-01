@@ -1,4 +1,3 @@
-// ESLint 9 "flat" config (the old .eslintrc.js is not read by ESLint 9).
 import tsParser from "@typescript-eslint/parser";
 import tsPlugin from "@typescript-eslint/eslint-plugin";
 import noRelativeImportPaths from "eslint-plugin-no-relative-import-paths";
@@ -23,7 +22,10 @@ export default [
       "@typescript-eslint/no-empty-function": "warn",
       eqeqeq: "warn",
       // Use "@/modules/..." style imports inside src (tests may use relative paths)
-      "no-relative-import-paths/no-relative-import-paths": ["warn", { rootDir: "src", prefix: "@" }],
+      "no-relative-import-paths/no-relative-import-paths": [
+        "warn",
+        { rootDir: "src", prefix: "@" },
+      ],
     },
   },
   {

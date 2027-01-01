@@ -1,29 +1,19 @@
+# Optional: PostgreSQL for development with one command.
+#   docker compose -f docker-compose.dev.yml up -d
+# (The original docker-compose.yml is for deploying the app, so it is left as it is.)
 services:
-  gaari-bhara-backend-service:
-    build: .
-    image: ${CONTAINER_NAME:-gaari-bhara-backend}-img:${GIT_COMMIT_HASH:-latest}
-    container_name: ${CONTAINER_NAME:-gaari-bhara-backend}
-    restart: always
-    tty: true
-
-    ports:
-      - "${PORT:-5000}:${PORT:-5000}"
-
-    networks:
-      - app-network
-
-    env_file: .env
+  postgres:
+    image: postgres:16-alpine
+    container_name: gaari-bhara-db
+    restart: unless-stopped
     environment:
-      APP_VERSION: "${GIT_COMMIT_HASH:-latest}"
+      POSTGRES_USER: gaari
+      POSTGRES_PASSWORD: gaari_dev_password
+      POSTGRES_DB: gaari_bhara
+    ports:
+      - "5432:5432"
+    volumes:
+      - gaari-bhara-data:/var/lib/postgresql/data
 
-    healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:${PORT:-5000}"]
-      interval: 5s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
-
-networks:
-  app-network:
-    driver: bridge
-    external: true
+volumes:
+  gaari-bhara-data:

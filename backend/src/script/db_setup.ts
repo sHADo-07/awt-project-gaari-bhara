@@ -1,4 +1,3 @@
-/// <reference types="node" />
 import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +7,7 @@ const SEEDERS = join(__dirname, "../database/seeders");
 
 const STEPS = [
   { command: "migration:run" },
-  { command: "seeder:run:dev", file: "users.seeder.ts" },
+  { command: "seed:users", file: "seed-demo-users.ts" },
   { command: "seed:posts", file: "seed-demo-posts.ts" },
   { command: "seed:rents", file: "seed-demo-rents.ts" },
   { command: "seed:chats", file: "seed-demo-chats.ts" },

@@ -21,6 +21,7 @@ This repository is the REST API, built for **CSC4161 Advance Programming in Web 
 - **PostgreSQL 16** with **TypeORM** (hand-written migrations)
 - **JWT** login with **bcrypt** password hashing
 - **class-validator** for request validation
+- **@nestjs/throttler** and **helmet** for request limits and safe headers
 - **Swagger** for API documentation
 - **Jest** and **Supertest** for end-to-end tests
 
@@ -48,7 +49,7 @@ This repository is the REST API, built for **CSC4161 Advance Programming in Web 
 
 ```bash
 git clone https://github.com/sHADo-07/awt-project-gaari-bhara.git
-cd awt-project-gaari-bhara
+cd awt-project-gaari-bhara/backend
 pnpm install
 ```
 
@@ -62,10 +63,10 @@ cp .env.example .env
 
 Then open `.env` and change at least these:
 
-| Variable                                | What to put                                      |
-| --------------------------------------- | ------------------------------------------------ |
-| `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` | Your PostgreSQL user, password and database name |
-| `JWT_BEARER_SECRET`                     | A long random text (at least 16 characters)      |
+| Variable                                | What to put                                       |
+| --------------------------------------- | ------------------------------------------------- |
+| `DB_USER`, `DB_PASSWORD`, `DB_DATABASE` | Your PostgreSQL user, password and database name  |
+| `JWT_BEARER_SECRET`                     | Your own long random text. The example is refused |
 
 To make a random secret:
 
@@ -80,7 +81,7 @@ Email is optional. If `MAILER_HOST` is empty, emails are only written to the log
 **Option A: Docker** (matches `.env.example`)
 
 ```bash
-docker compose -f docker-compose.dev.yml up -d
+docker compose up -d
 ```
 
 **Option B: Local PostgreSQL** (in psql or pgAdmin)
@@ -99,6 +100,8 @@ pnpm db:setup
 ```
 
 This makes all 11 tables and adds demo users, posts, rents, reviews and chats. `pnpm db:reset` deletes everything and does it again.
+
+After a `git pull`, just start the app. In development it makes the new tables by itself.
 
 ### 6. Run
 
@@ -126,7 +129,7 @@ All demo accounts use the password **`Demo@12345`**.
 2. In Swagger, click **Authorize** and paste the token. In Postman, use **Bearer Token**.
 3. Every protected route now works as that user.
 
-The token lasts 1 hour (`JWT_TTL`). After `POST /auth/logout`, the same token stops working at once.
+The token lasts 1 hour (`JWT_TTL`). After `POST /auth/logout`, all tokens of that user stop working at once, on every device.
 
 ## Main routes
 
@@ -212,6 +215,7 @@ Every error has the same shape. A stack trace is never sent to the client.
 | 403  | Logged in, but not allowed (wrong role, not yours, or suspended)                    |
 | 404  | Not found                                                                           |
 | 409  | Clash with existing data (duplicate value, dates already booked, wrong status step) |
+| 429  | Too many wrong passwords (wait 5 minutes) or too many requests (wait 1 minute)      |
 
 ## Tests
 
@@ -224,6 +228,7 @@ The tests run against a real PostgreSQL database named after `DB_DATABASE` with 
 | File                                        | What it checks                                               |
 | ------------------------------------------- | ------------------------------------------------------------ |
 | `auth.e2e-spec.ts`, `users.db.e2e-spec.ts`  | Registration, login, guards, logout, profile, admin users    |
+| `login-limit.spec.ts`                       | The wait after 5 wrong passwords                             |
 | `posts.e2e-spec.ts`, `posts.db.e2e-spec.ts` | Posts, feed, images, admin hide                              |
 | `rents.e2e-spec.ts`, `rents.db.e2e-spec.ts` | The status flow, who may do what, no double booking, privacy |
 | `reviews.e2e-spec.ts`                       | Who can review, averages, admin hide                         |
@@ -235,7 +240,7 @@ The tests run against a real PostgreSQL database named after `DB_DATABASE` with 
 
 ```text
 src/
-├── common/         guards, decorators, error filter, validation pipe, request logger
+├── common/         guards, decorators, error filter, password rule, request logger
 ├── config/         environment settings (checked when the app starts)
 ├── database/
 │   ├── migrations/ the SQL that builds every table
@@ -262,11 +267,11 @@ test/               end-to-end tests
 | `pnpm build`              | Compile to `dist/`            |
 | `pnpm start:prod`         | Run the compiled app          |
 | `pnpm test`               | Run all end-to-end tests      |
-| `pnpm lint`               | Check and fix code style      |
+| `pnpm lint`               | Check the code                |
 | `pnpm format`             | Format the code with Prettier |
 | `pnpm migration:run`      | Apply new migrations          |
 | `pnpm migration:rollback` | Undo the last migration       |
 | `pnpm db:setup`           | Build tables, add demo data   |
 | `pnpm db:reset`           | Empty the database and set up |
-| `pnpm seeder:refresh:dev` | Reset the demo users          |
+| `pnpm seed:users`         | Add the demo users            |
 | `pnpm seed:posts`         | Add demo posts with images    |

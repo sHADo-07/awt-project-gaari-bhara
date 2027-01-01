@@ -1,67 +1,32 @@
 import { NestFactory } from "@nestjs/core";
-import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { NestExpressApplication } from "@nestjs/platform-express";
-import { AppModule } from "@/src/app.module";
-import { setupApp } from "@/src/app.setup";
-import * as dotenv from "dotenv";
-import cookieParser from "cookie-parser";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import helmet from "helmet";
 import { join } from "path";
-
-dotenv.config();
+import { AppModule } from "@/src/app.module";
+import { setupApp } from "@/src/app.setup";
+import { env } from "@/config/app.config";
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  app.useStaticAssets(join(process.cwd(), "uploads"), {
-    prefix: "/uploads/",
+  app.use(helmet());
+  app.enableCors({
+    origin: env.CORS_ORIGINS.split(",").map((origin) => origin.trim()),
   });
-
-  const expressApp = app.getHttpAdapter().getInstance();
-  expressApp.set("trust proxy", true);
-
-  app.use(
-    helmet({
-      contentSecurityPolicy: {
-        directives: {
-          defaultSrc: ["'self'"],
-
-          scriptSrc: ["'self'", "'unsafe-inline'"],
-          styleSrc: ["'self'", "'unsafe-inline'"],
-          imgSrc: ["'self'", "data:", "validator.swagger.io"],
-          connectSrc: ["'self'"],
-        },
-      },
-
-      crossOriginEmbedderPolicy: false,
-    }),
-  );
-
+  app.useStaticAssets(join(process.cwd(), "uploads"), { prefix: "/uploads/" });
   setupApp(app);
 
-  const config = new DocumentBuilder()
-    .setTitle("Gaari Bhara API")
-    .setVersion("1.0")
-    .addBearerAuth()
-    .build();
-  const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup("api", app, document);
+  // The API documentation is for developers, so it is not open in production.
+  if (env.NODE_ENV !== "production") {
+    const config = new DocumentBuilder()
+      .setTitle("Gaari Bhara API")
+      .setVersion("1.0")
+      .addBearerAuth()
+      .build();
+    SwaggerModule.setup("api", app, SwaggerModule.createDocument(app, config));
+  }
 
-  const cookieSecret =
-    process.env.COOKIE_SECRET || "fallback-secret-dont-use-in-prod";
-  app.use(cookieParser(cookieSecret));
-
-  const allowedOrigins = process.env.CORS_ORIGINS
-    ? process.env.CORS_ORIGINS.split(",").map((origin) => origin.trim())
-    : [];
-
-  app.enableCors({
-    origin: allowedOrigins,
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-    maxAge: 86400,
-  });
-
-  await app.listen(parseInt(process.env.PORT as string));
+  await app.listen(env.PORT);
 }
 bootstrap();

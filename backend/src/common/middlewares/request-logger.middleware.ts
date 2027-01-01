@@ -1,23 +1,18 @@
-import { IRequest } from "@/common/interfaces/request.interface";
+import { Logger } from "@nestjs/common";
 import { randomUUID } from "crypto";
-import { NextFunction, Response } from "express";
+import { NextFunction, Request, Response } from "express";
 
-export function requestLogger(
-  req: IRequest,
-  res: Response,
-  next: NextFunction,
-) {
-  req.request_id = randomUUID();
-  req.start_at = Date.now();
-  res.setHeader("X-Request-Id", req.request_id);
+const logger = new Logger("HTTP");
+
+/** Writes one line per request. It never writes the body, the token or the search text. */
+export function requestLogger(req: Request, res: Response, next: NextFunction) {
+  const id = randomUUID();
+  const start = Date.now();
+  const path = req.originalUrl.split("?")[0];
+  res.setHeader("X-Request-Id", id);
 
   res.on("finish", () => {
-    if (process.env.NODE_ENV === "test") return;
-    const now = new Date().toISOString().replace("T", " ").replace(/\..+/, "");
-    const ms = Date.now() - req.start_at;
-    console.log(
-      `[HTTP] [${now}] ${req.method} ${req.originalUrl.split("?")[0]} ${res.statusCode} ${ms}ms [${req.request_id}]`,
-    );
+    logger.log(`${req.method} ${path} ${res.statusCode} ${Date.now() - start}ms [${id}]`);
   });
   next();
 }

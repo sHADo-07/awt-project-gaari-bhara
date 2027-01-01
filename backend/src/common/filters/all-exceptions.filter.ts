@@ -20,8 +20,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const res = ctx.getResponse<Response>();
 
     let statusCode = HttpStatus.INTERNAL_SERVER_ERROR;
-    let message: string | string[] =
-      "Something went wrong. Please try again later.";
+    let message: string | string[] = "Something went wrong. Please try again later.";
 
     if (exception instanceof HttpException) {
       statusCode = exception.getStatus();
@@ -50,9 +49,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private messageOf(exception: HttpException): string | string[] {
     const body = exception.getResponse();
     if (typeof body === "string") return body;
-    return (
-      (body as { message?: string | string[] }).message ?? exception.message
-    );
+    return (body as { message?: string | string[] }).message ?? exception.message;
   }
 
   private fromDatabaseError(error: QueryFailedError) {
@@ -67,8 +64,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         return /update or delete on table/i.test(error.message)
           ? {
               statusCode: HttpStatus.CONFLICT,
-              message:
-                "This record is still used by other records, so it cannot be deleted",
+              message: "This record is still used by other records, so it cannot be deleted",
             }
           : {
               statusCode: HttpStatus.BAD_REQUEST,
